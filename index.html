@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caccia alla Parola - Quiz Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #fcfcfc;
+            --line-color: #e0e0e0;
+            --ink-color: #2c3e50;
+            --highlight-color: rgba(144, 238, 144, 0.5);
+            --found-color: #76c766;
+            --timer-color: #d9534f;
+            --modal-bg: rgba(0, 0, 0, 0.7);
+        }
+
+        body {
+            font-family: 'Patrick Hand', cursive;
+            background-color: var(--bg-color);
+            background-image: 
+                linear-gradient(var(--line-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--line-color) 1px, transparent 1px);
+            background-size: 20px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            color: var(--ink-color);
+        }
+
+        /* --- SCHERMATA UPLOAD --- */
+        #upload-screen, #setup-screen {
+            background: white;
+            padding: 20px;
+            border: 2px solid var(--ink-color);
+            border-radius: 10px;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.1);
+            text-align: center;
+            margin-top: 50px;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        /* --- UI DI GIOCO --- */
+        #game-interface {
+            display: none;
+            width: 100%;
+            max-width: 600px;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Top Bar: Progress & Timer */
+        #top-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        #timer-display {
+            color: var(--timer-color);
+            border: 2px solid var(--timer-color);
+            padding: 2px 8px;
+            border-radius: 5px;
+            display: none; /* Visibile solo se timer attivo */
+        }
+
+        /* Area Definizione (Navigator) */
+        #clue-navigator {
+            background: #fff9c4; /* Giallino post-it */
+            width: 100%;
+            border: 2px solid var(--ink-color);
+            padding: 10px;
+            margin-bottom: 15px;
+            position: relative;
+            box-shadow: 3px 3px 5px rgba(0,0,0,0.1);
+            transform: rotate(-1deg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 80px;
+        }
+
+        .nav-btn {
+            background: var(--ink-color);
+            color: white;
+            border: none;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.5rem;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .nav-btn:hover { transform: scale(1.1); }
+        .nav-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        #clue-text-container {
+            flex-grow: 1;
+            padding: 0 15px;
+            text-align: center;
+        }
+
+        #clue-text { font-size: 1.4rem; font-weight: bold; display: block; }
+        #clue-status { font-size: 0.9rem; color: #666; margin-top: 5px; display: block;}
+        
+        .solved-stamp {
+            color: var(--found-color);
+            font-weight: bold;
+            text-decoration: line-through;
+        }
+
+        /* Griglia */
+        #game-board {
+            display: grid;
+            gap: 3px;
+            user-select: none;
+            touch-action: none;
+            padding: 8px;
+            border: 3px solid var(--ink-color);
+            background: rgba(255,255,255,0.9);
+            border-radius: 5px;
+        }
+
+        .cell {
+            width: 32px;
+            height: 32px;
+            border: 2px solid #333;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            background: white;
+        }
+        @media (min-width: 500px) {
+            .cell { width: 40px; height: 40px; font-size: 1.5rem; }
+        }
+        
+        .cell.selected { background-color: var(--highlight-color); }
+        .cell.found { background-color: var(--found-color); color: white; border-color: #2e7d32; }
+
+        /* Inputs e Bottoni generali */
+        input[type="number"] {
+            font-family: 'Patrick Hand', cursive;
+            padding: 5px;
+            font-size: 1.2rem;
+            width: 60px;
+            text-align: center;
+        }
+        
+        button.action-btn {
+            margin-top: 15px;
+            padding: 8px 20px;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.2rem;
+            background: var(--ink-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        /* MODALS */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: var(--modal-bg);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: #fff;
+            padding: 30px;
+            border: 4px solid var(--ink-color);
+            border-radius: 15px;
+            text-align: center;
+            width: 80%; max-width: 400px;
+            animation: popIn 0.3s;
+            position: relative; /* Per posizionare la X */
+        }
+        
+        /* Stili specifici per il box Istruzioni */
+        #instruction-modal .modal-content {
+            max-width: 600px; /* Più largo per leggere il codice */
+            text-align: left;
+        }
+        
+        pre {
+            background-color: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            border-left: 5px solid var(--ink-color);
+            overflow-x: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+            margin: 10px 0;
+        }
+
+        .close-icon {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #aaa;
+        }
+        .close-icon:hover { color: var(--ink-color); }
+
+        @keyframes popIn { from {transform: scale(0.5); opacity: 0;} to {transform: scale(1); opacity: 1;} }
+
+    </style>
+</head>
+<body>
+
+    <div id="instruction-modal" class="modal" style="display: flex;">
+        <div class="modal-content">
+            <span class="close-icon" onclick="document.getElementById('instruction-modal').style.display='none'">&times;</span>
+            
+            <h2 style="margin-top:0;">📂 Come creare il tuo Quiz</h2>
+            <p>Segui questi 3 passaggi per caricare le tue parole:</p>
+            
+            <p><strong>1. Crea un file di testo</strong><br>
+            Apri il Blocco Note e crea un nuovo file vuoto.</p>
+
+            <p><strong>2. Scrivi le domande e risposte</strong><br>
+            Copia il codice qui sotto e incollalo nel file. Sostituisci le parole tra virgolette:</p>
+
+<pre>
+[
+  {
+    "word": "CASA",
+    "clue": "Il luogo dove abiti"
+  },
+  {
+    "word": "GATTO",
+    "clue": "Animale che fa le fusa"
+  }
+]
+</pre>
+            <p style="font-size:0.9rem; color:#666;"><em>Attenzione: l'ultima parentesi graffa } non deve avere la virgola dopo.</em></p>
+
+            <p><strong>3. Cambia il formato in .json</strong><br>
+            Salva il file, poi rinominalo cambiando l'estensione da <code>.txt</code> a <code>.json</code>.</p>
+            
+            <div style="text-align: center;">
+                <button class="action-btn" onclick="document.getElementById('instruction-modal').style.display='none'">Ho capito, iniziamo!</button>
+            </div>
+        </div>
+    </div>
+    <div id="upload-screen">
+        <h2>1. Carica il Quiz</h2>
+        <input type="file" id="jsonInput" accept=".json">
+        <p style="font-size: 0.9rem; color:#666;">Seleziona il file JSON creato seguendo le istruzioni.</p>
+        <button onclick="document.getElementById('instruction-modal').style.display='flex'" style="background:none; border:none; text-decoration:underline; cursor:pointer; color: var(--ink-color); margin-top:10px;">Hai bisogno di aiuto?</button>
+    </div>
+
+    <div id="setup-screen" style="display:none;">
+        <h2>2. Impostazioni</h2>
+        <p>Vuoi usare un timer?</p>
+        
+        <label>
+            <input type="radio" name="timerMode" value="no" checked onchange="toggleTimerInput()"> 
+            Senza fretta (Nessun timer)
+        </label>
+        <br><br>
+        <label>
+            <input type="radio" name="timerMode" value="yes" onchange="toggleTimerInput()"> 
+            Sfida a tempo
+        </label>
+        
+        <div id="timer-settings" style="display:none; margin-top:10px;">
+            Minuti: <input type="number" id="minutesInput" value="5" min="1" max="60">
+        </div>
+
+        <button class="action-btn" onclick="startGame()">INIZIA!</button>
+    </div>
+
+    <div id="game-interface">
+        
+        <div id="top-bar">
+            <span>Trovate: <span id="found-count">0</span> / <span id="total-count">0</span></span>
+            <span id="timer-display">00:00</span>
+        </div>
+
+        <div id="clue-navigator">
+            <button class="nav-btn" onclick="changeClue(-1)">&#8249;</button>
+            <div id="clue-text-container">
+                <span id="clue-text">Caricamento...</span>
+                <span id="clue-status">...</span>
+            </div>
+            <button class="nav-btn" onclick="changeClue(1)">&#8250;</button>
+        </div>
+
+        <div id="game-board"></div>
+    </div>
+
+    <div id="victory-modal" class="modal">
+        <div class="modal-content">
+            <h2 style="color: green;">🎉 VITTORIA! 🎉</h2>
+            <p>Hai completato tutto il quiz!</p>
+            <button class="action-btn" onclick="location.reload()">Ricomincia</button>
+        </div>
+    </div>
+
+    <div id="gameover-modal" class="modal">
+        <div class="modal-content">
+            <h2 style="color: var(--timer-color);">⏰ TEMPO SCADUTO!</h2>
+            <p>Peccato! Riprova sarai più veloce.</p>
+            <button class="action-btn" onclick="location.reload()">Riprova</button>
+        </div>
+    </div>
+
+<script>
+    // ELEMENTI DOM
+    const board = document.getElementById('game-board');
+    const uploadScreen = document.getElementById('upload-screen');
+    const setupScreen = document.getElementById('setup-screen');
+    const gameInterface = document.getElementById('game-interface');
+    const timerDisplay = document.getElementById('timer-display');
+    const clueTextEl = document.getElementById('clue-text');
+    const clueStatusEl = document.getElementById('clue-status');
+    const foundCountEl = document.getElementById('found-count');
+    const totalCountEl = document.getElementById('total-count');
+
+    // STATO DEL GIOCO
+    let gridSize = 10;
+    let letters = []; 
+    let gameData = []; 
+    let currentClueIndex = 0;
+    let foundWordsCount = 0;
+    
+    // VARIABILI SELEZIONE
+    let isSelecting = false;
+    let selectionStart = null;
+    let selectedCells = [];
+
+    // VARIABILI TIMER
+    let timerInterval;
+    let timeRemaining = 0;
+
+    // 1. GESTIONE UPLOAD
+    document.getElementById('jsonInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                // Prepara i dati e aggiungi flag "solved"
+                gameData = data.map(item => ({
+                    word: item.word.toUpperCase().trim(),
+                    clue: item.clue,
+                    solved: false
+                }));
+                
+                uploadScreen.style.display = 'none';
+                setupScreen.style.display = 'block'; // Vai al setup
+            } catch (err) {
+                alert("File JSON non valido. Controlla di aver seguito le istruzioni.");
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    // 2. GESTIONE SETUP
+    function toggleTimerInput() {
+        const isTimer = document.querySelector('input[name="timerMode"]:checked').value === 'yes';
+        document.getElementById('timer-settings').style.display = isTimer ? 'block' : 'none';
+    }
+
+    function startGame() {
+        // Setup Timer
+        const isTimer = document.querySelector('input[name="timerMode"]:checked').value === 'yes';
+        if (isTimer) {
+            const mins = parseInt(document.getElementById('minutesInput').value);
+            timeRemaining = mins * 60;
+            timerDisplay.style.display = 'inline-block';
+            updateTimerVisual();
+            timerInterval = setInterval(handleTimerTick, 1000);
+        }
+
+        // Setup Griglia
+        const longestWord = Math.max(...gameData.map(d => d.word.length));
+        gridSize = Math.max(10, longestWord + 2);
+        
+        setupScreen.style.display = 'none';
+        gameInterface.style.display = 'flex';
+        
+        generateGrid();
+        renderGrid();
+        
+        totalCountEl.textContent = gameData.length;
+        renderCurrentClue();
+    }
+
+    // 3. LOGICA TIMER
+    function handleTimerTick() {
+        timeRemaining--;
+        updateTimerVisual();
+        if (timeRemaining <= 0) {
+            clearInterval(timerInterval);
+            document.getElementById('gameover-modal').style.display = 'flex';
+        }
+    }
+
+    function updateTimerVisual() {
+        const m = Math.floor(timeRemaining / 60);
+        const s = timeRemaining % 60;
+        timerDisplay.textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        // Diventa rosso negli ultimi 10 secondi
+        if(timeRemaining < 10) timerDisplay.style.backgroundColor = "#ffcccc";
+    }
+
+    // 4. NAVIGAZIONE DEFINIZIONI
+    function changeClue(direction) {
+        currentClueIndex += direction;
+        // Gestione loop (se arrivo in fondo torno all'inizio e viceversa)
+        if (currentClueIndex < 0) currentClueIndex = gameData.length - 1;
+        if (currentClueIndex >= gameData.length) currentClueIndex = 0;
+        renderCurrentClue();
+    }
+
+    function renderCurrentClue() {
+        const item = gameData[currentClueIndex];
+        
+        if (item.solved) {
+            clueTextEl.innerHTML = `<span class="solved-stamp">${item.clue}</span>`;
+            clueStatusEl.textContent = "✔ TROVATA!";
+            clueStatusEl.style.color = "green";
+        } else {
+            clueTextEl.textContent = item.clue;
+            clueStatusEl.textContent = `(${item.word.length} lettere)`;
+            clueStatusEl.style.color = "#666";
+        }
+    }
+
+    // 5. GENERAZIONE GRIGLIA (Invariato ma ottimizzato)
+    function generateGrid() {
+        letters = Array(gridSize).fill(null).map(() => Array(gridSize).fill(''));
+        // Inserimento parole (logica standard word search)
+        for (let item of gameData) {
+            let placed = false, attempts = 0;
+            while (!placed && attempts < 100) {
+                const dir = Math.floor(Math.random() * 3); 
+                const row = Math.floor(Math.random() * gridSize);
+                const col = Math.floor(Math.random() * gridSize);
+                const dx = (dir===0||dir===2)?1:0;
+                const dy = (dir===1||dir===2)?1:0;
+                if (canPlace(item.word, row, col, dx, dy)) {
+                    place(item.word, row, col, dx, dy);
+                    placed = true;
+                }
+                attempts++;
+            }
+        }
+        // Riempimento
+        const abc = "ABCDEFGHILMNOPQRSTUVZ";
+        for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++) 
+            if(letters[r][c]==='') letters[r][c] = abc[Math.floor(Math.random()*abc.length)];
+    }
+
+    function canPlace(word, r, c, dx, dy) {
+        if (r+(word.length-1)*dy >= gridSize || c+(word.length-1)*dx >= gridSize) return false;
+        for (let i=0; i<word.length; i++) {
+            const char = letters[r+i*dy][c+i*dx];
+            if (char !== '' && char !== word[i]) return false;
+        }
+        return true;
+    }
+    function place(word, r, c, dx, dy) {
+        for(let i=0; i<word.length; i++) letters[r+i*dy][c+i*dx] = word[i];
+    }
+
+    // 6. INPUT UTENTE (Mouse/Touch)
+    function renderGrid() {
+        board.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+        board.innerHTML = '';
+        for (let r=0; r<gridSize; r++) {
+            for (let c=0; c<gridSize; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.textContent = letters[r][c];
+                cell.dataset.r = r; cell.dataset.c = c;
+                
+                // Eventi unificati
+                const start = (e) => handleStart(e, e.type === 'touchstart');
+                cell.addEventListener('mousedown', start);
+                cell.addEventListener('touchstart', start);
+                cell.addEventListener('mouseenter', handleMove);
+                
+                board.appendChild(cell);
+            }
+        }
+        window.addEventListener('mouseup', handleEnd);
+        window.addEventListener('touchend', handleEnd);
+        board.addEventListener('touchmove', handleTouchMove);
+    }
+
+    function handleStart(e, isTouch) {
+        isSelecting = true;
+        selectionStart = e.target;
+        if(isTouch) e.preventDefault();
+        highlight(selectionStart, selectionStart);
+    }
+    function handleMove(e) { if(isSelecting) highlight(selectionStart, e.target); }
+    function handleTouchMove(e) {
+        if(!isSelecting) return;
+        e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if(el && el.classList.contains('cell')) highlight(selectionStart, el);
+    }
+    function handleEnd() {
+        if(!isSelecting) return;
+        isSelecting = false;
+        checkMatch();
+        document.querySelectorAll('.cell.selected').forEach(el => el.classList.remove('selected'));
+    }
+
+    function highlight(start, end) {
+        document.querySelectorAll('.cell.selected').forEach(el => el.classList.remove('selected'));
+        if(!start || !end) return;
+        selectedCells = getLine(start, end);
+        selectedCells.forEach(p => board.children[p.r*gridSize+p.c].classList.add('selected'));
+    }
+
+    function getLine(s, e) {
+        const r1 = parseInt(s.dataset.r), c1 = parseInt(s.dataset.c);
+        const r2 = parseInt(e.dataset.r), c2 = parseInt(e.dataset.c);
+        const dr = r2-r1, dc = c2-c1;
+        const cells = [];
+        if(dr===0 || dc===0 || Math.abs(dr)===Math.abs(dc)) {
+            const steps = Math.max(Math.abs(dr), Math.abs(dc));
+            const sr = dr===0?0:dr/steps, sc = dc===0?0:dc/steps;
+            for(let i=0; i<=steps; i++) cells.push({r: r1+i*sr, c: c1+i*sc});
+        }
+        return cells;
+    }
+
+    // 7. CONTROLLO VITTORIA
+    function checkMatch() {
+        const str = selectedCells.map(p => letters[p.r][p.c]).join('');
+        const rev = str.split('').reverse().join('');
+        
+        // Cerca nell'elenco dati
+        const foundItem = gameData.find(item => 
+            (item.word === str || item.word === rev) && !item.solved
+        );
+
+        if (foundItem) {
+            foundItem.solved = true;
+            foundWordsCount++;
+            foundCountEl.textContent = foundWordsCount;
+            
+            // Colora in verde
+            selectedCells.forEach(p => board.children[p.r*gridSize+p.c].classList.add('found'));
+            
+            // Aggiorna il navigatore
+            renderCurrentClue(); 
+
+            // Se abbiamo trovato la parola della definizione corrente, passa automaticamente alla prossima non risolta
+            if (gameData[currentClueIndex].word === foundItem.word) {
+                goToNextUnsolved();
+            }
+
+            if (foundWordsCount === gameData.length) {
+                clearInterval(timerInterval);
+                setTimeout(() => document.getElementById('victory-modal').style.display = 'flex', 500);
+            }
+        }
+    }
+
+    function goToNextUnsolved() {
+        // Cerca la prossima definizione non risolta
+        let nextIndex = -1;
+        // Cerca in avanti
+        for(let i = currentClueIndex + 1; i < gameData.length; i++) {
+            if(!gameData[i].solved) { nextIndex = i; break; }
+        }
+        // Se non trova, cerca dall'inizio
+        if(nextIndex === -1) {
+            for(let i = 0; i < currentClueIndex; i++) {
+                 if(!gameData[i].solved) { nextIndex = i; break; }
+            }
+        }
+        
+        if(nextIndex !== -1) {
+            // Piccolo delay per far vedere l'effetto "trovato" prima di cambiare
+            setTimeout(() => {
+                currentClueIndex = nextIndex;
+                renderCurrentClue();
+            }, 1000);
+        }
+    }
+
+</script>
+</body>
+</html>
